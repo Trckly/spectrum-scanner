@@ -1,0 +1,2 @@
+source /home/trckly/Documents/spectrum-scanner-idf/build/bootloader/gdbinit/symbols
+source /home/trckly/Documents/spectrum-scanner-idf/build/bootloader/gdbinit/connect
