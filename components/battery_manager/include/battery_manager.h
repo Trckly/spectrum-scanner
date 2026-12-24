@@ -9,11 +9,13 @@ class battery_manager {
 public:
   explicit battery_manager(gpio_num_t pin);
 
-  void read_battery(void *pvParameters);
+  void read_battery(void *pvParameters) const;
 
 private:
   static constexpr int BATTERY_READ_TIMES = 16;
   static constexpr int VOLTAGE_MULTIPLIER = 2;
+  static constexpr int MIN_VOLTAGE_ML = 3200;
+  static constexpr int MAX_VOLTAGE_ML = 4200;
 
   gpio_num_t pin_;
   adc_unit_t unit_id_;

@@ -1,5 +1,7 @@
 #include "battery_manager.h"
 #include <algorithm>
+
+#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -15,17 +17,23 @@ battery_manager::battery_manager(const gpio_num_t pin) { // NOLINT(*-pro-type-me
   ESP_ERROR_CHECK(adc_cali_create_scheme_line_fitting(&adc_cali_line_cfg_, &adc_cali_handle_));
 }
 
-void battery_manager::read_battery(void *pvParameters) {
-  int raw_data_average;
+void battery_manager::read_battery(void *pvParameters) const {
   TickType_t last_wake_time = xTaskGetTickCount();
   for (;;) {
-    raw_data_average = get_average_raw_data();
+    int raw_data_average = get_average_raw_data();
 
     int voltage_divided_ml;
     ESP_ERROR_CHECK(adc_cali_raw_to_voltage(adc_cali_handle_, raw_data_average, &voltage_divided_ml));
 
     float voltage = static_cast<float>(voltage_divided_ml) * VOLTAGE_MULTIPLIER / 1000;
     voltage = std::clamp(voltage, 3.2f, 4.2f);
+
+    int percentage = static_cast<int>(static_cast<float>(voltage_divided_ml * VOLTAGE_MULTIPLIER - MIN_VOLTAGE_ML) /
+                                      static_cast<float>(
+                                        MAX_VOLTAGE_ML - MIN_VOLTAGE_ML) * 100);
+    ESP_LOGI("Battery Manager", "battery charge: %i%%, %.2f", percentage, voltage);
+
+    xTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(5000));
   }
 }
 
