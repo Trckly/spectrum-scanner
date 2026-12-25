@@ -5,7 +5,7 @@
 #include <esp_timer.h>
 #include <esp_task_wdt.h>
 #include <esp_system.h>
-#include <esp_adc/adc_oneshot.h>
+#include "battery_manager.h"
 #include "driver/gpio.h"
 
 static void print_uptime(void *pvParameters) {
@@ -52,70 +52,8 @@ static void blink_led(void *pvParameters) {
   }
 }
 
-static void read_battery(void *pvParameters) {
-  constexpr gpio_num_t pin = GPIO_NUM_34;
-
-  adc_unit_t unit_id;
-  adc_channel_t channel;
-  ESP_ERROR_CHECK(adc_oneshot_io_to_channel(pin, &unit_id, &channel));
-
-  const adc_oneshot_unit_init_cfg_t adc_os_init_cfg = {
-    .unit_id = unit_id,
-    .clk_src = ADC_RTC_CLK_SRC_DEFAULT,
-    .ulp_mode = ADC_ULP_MODE_DISABLE
-  };
-
-  adc_oneshot_unit_handle_t adc_unit_handle;
-  ESP_ERROR_CHECK(adc_oneshot_new_unit(&adc_os_init_cfg, &adc_unit_handle));
-
-  constexpr adc_oneshot_chan_cfg_t chan_cfg = {
-    .atten = ADC_ATTEN_DB_12,
-    .bitwidth = ADC_BITWIDTH_DEFAULT
-  };
-  ESP_ERROR_CHECK(adc_oneshot_config_channel(adc_unit_handle, channel, &chan_cfg));
-
-  const adc_cali_line_fitting_config_t cali_cfg = {
-    .unit_id = unit_id,
-    .atten = chan_cfg.atten,
-    .bitwidth = chan_cfg.bitwidth,
-    .default_vref = 0
-  };
-  adc_cali_handle_t cali_handle;
-  ESP_ERROR_CHECK(adc_cali_create_scheme_line_fitting(&cali_cfg, &cali_handle));
-
-  int raw_data;
-  TickType_t last_wake_time = xTaskGetTickCount();
-  for (;;) {
-    int raw_data_sum = 0;
-    constexpr int BATTERY_READ_TIMES = 16;
-
-    for (int i = 0; i < BATTERY_READ_TIMES; ++i) {
-      ESP_ERROR_CHECK_WITHOUT_ABORT(adc_oneshot_read(adc_unit_handle, channel, &raw_data));
-      raw_data_sum += raw_data;
-    }
-    raw_data = raw_data_sum / BATTERY_READ_TIMES;
-
-    int voltage_divided_ml;
-    ESP_ERROR_CHECK(adc_cali_raw_to_voltage(cali_handle, raw_data, &voltage_divided_ml));
-
-    constexpr int VOLTAGE_MULTIPLIER = 2;
-
-    float voltage = static_cast<float>(voltage_divided_ml) * VOLTAGE_MULTIPLIER / 1000;
-    voltage = std::clamp(voltage, 3.2f, 4.2f);
-    ESP_LOGI("main", "Battery voltage: %.2fV", voltage);
-
-    constexpr int MIN_VOLTAGE_ML = 3200;
-    constexpr int MAX_VOLTAGE_ML = 4200;
-    int percentage = static_cast<int>(static_cast<float>(voltage_divided_ml * VOLTAGE_MULTIPLIER - MIN_VOLTAGE_ML) /
-                                      static_cast<float>(
-                                        MAX_VOLTAGE_ML - MIN_VOLTAGE_ML) * 100);
-    ESP_LOGI("main", "Battery percentage: %i%%", percentage);
-
-    xTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(5000));
-  }
-}
-
 extern "C" void app_main(void) {
+  battery_manager_t battery_manager(GPIO_NUM_34);
   const esp_reset_reason_t reset_reason = esp_reset_reason();
   if (reset_reason != ESP_RST_POWERON) {
     ESP_LOGW("main", "Reset reason: %i", reset_reason);
@@ -138,7 +76,7 @@ extern "C" void app_main(void) {
   }
 
   TaskHandle_t read_battery_handle = nullptr;
-  BaseType_t battery_task_return = xTaskCreate(read_battery, "battery_handle", 3072, nullptr, tskIDLE_PRIORITY + 1,
+  BaseType_t battery_task_return = xTaskCreate(battery_manager.read_battery, "battery_handle", 3072, nullptr, tskIDLE_PRIORITY + 1,
                                                &read_battery_handle);
   if (battery_task_return == pdFAIL) {
     ESP_LOGE("main", "Unable to create battery read task");
