@@ -5,7 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-battery_manager::battery_manager(const gpio_num_t pin) { // NOLINT(*-pro-type-member-init)
+battery_manager_t::battery_manager_t(const gpio_num_t pin) { // NOLINT(*-pro-type-member-init)
   pin_ = pin;
 
   ESP_ERROR_CHECK(adc_oneshot_io_to_channel(pin_, &unit_id_, &channel_));
@@ -17,7 +17,7 @@ battery_manager::battery_manager(const gpio_num_t pin) { // NOLINT(*-pro-type-me
   ESP_ERROR_CHECK(adc_cali_create_scheme_line_fitting(&adc_cali_line_cfg_, &adc_cali_handle_));
 }
 
-void battery_manager::read_battery(void *pvParameters) const {
+void battery_manager_t::read_battery(void *pvParameters) const {
   TickType_t last_wake_time = xTaskGetTickCount();
   for (;;) {
     int raw_data_average = get_average_raw_data();
@@ -37,7 +37,7 @@ void battery_manager::read_battery(void *pvParameters) const {
   }
 }
 
-int battery_manager::get_average_raw_data() const {
+int battery_manager_t::get_average_raw_data() const {
   int raw_data;
   int raw_data_sum = 0;
   for (int i = 0; i < BATTERY_READ_TIMES; ++i) {

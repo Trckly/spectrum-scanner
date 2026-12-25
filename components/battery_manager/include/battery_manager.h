@@ -5,9 +5,9 @@
 #include "soc/gpio_num.h"
 
 
-class battery_manager {
+class battery_manager_t {
 public:
-  explicit battery_manager(gpio_num_t pin);
+  explicit battery_manager_t(gpio_num_t pin);
 
   void read_battery(void *pvParameters) const;
 
