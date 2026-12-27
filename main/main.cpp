@@ -53,7 +53,7 @@ static void blink_led(void *pvParameters) {
 }
 
 extern "C" void app_main(void) {
-  battery_manager_t battery_manager(GPIO_NUM_34);
+  static battery_manager_t battery_manager(GPIO_NUM_34);
   const esp_reset_reason_t reset_reason = esp_reset_reason();
   if (reset_reason != ESP_RST_POWERON) {
     ESP_LOGW("main", "Reset reason: %i", reset_reason);
@@ -75,10 +75,5 @@ extern "C" void app_main(void) {
     ESP_LOGE("main", "Unable to create blink led task");
   }
 
-  TaskHandle_t read_battery_handle = nullptr;
-  BaseType_t battery_task_return = xTaskCreate(battery_manager.read_battery, "battery_handle", 3072, nullptr, tskIDLE_PRIORITY + 1,
-                                               &read_battery_handle);
-  if (battery_task_return == pdFAIL) {
-    ESP_LOGE("main", "Unable to create battery read task");
-  }
+  battery_manager.start_read_battery_task();
 }
