@@ -9,9 +9,9 @@
 #include "esp_log.h"
 
 
-class battery_manager_t {
+class BatteryManager {
 public:
-  explicit battery_manager_t(gpio_num_t pin);
+  explicit BatteryManager(gpio_num_t pin);
 
   void start_read_battery_task();
 

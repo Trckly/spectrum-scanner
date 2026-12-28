@@ -1,6 +1,6 @@
 #include "battery_manager.h"
 
-battery_manager_t::battery_manager_t(const gpio_num_t pin) { // NOLINT(*-pro-type-member-init)
+BatteryManager::BatteryManager(const gpio_num_t pin) { // NOLINT(*-pro-type-member-init)
   pin_ = pin;
 
   ESP_ERROR_CHECK(adc_oneshot_io_to_channel(pin_, &unit_id_, &channel_));
@@ -30,14 +30,14 @@ battery_manager_t::battery_manager_t(const gpio_num_t pin) { // NOLINT(*-pro-typ
   ESP_ERROR_CHECK(adc_cali_create_scheme_line_fitting(&adc_cali_line_cfg_, &adc_cali_handle_));
 }
 
-void battery_manager_t::start_read_battery_task() {
+void BatteryManager::start_read_battery_task() {
   BaseType_t ok = xTaskCreate(task_entry, "read_battery_worker", 3072, this, tskIDLE_PRIORITY + 1, &task_handle_);
   if (ok == pdFAIL) {
     ESP_LOGE("main", "Unable to create battery read task");
   }
 }
 
-void battery_manager_t::read_battery() const {
+void BatteryManager::read_battery() const {
   TickType_t last_wake_time = xTaskGetTickCount();
   for (;;) {
     const int raw_data_average = get_average_raw_data();
@@ -56,7 +56,7 @@ void battery_manager_t::read_battery() const {
   }
 }
 
-int battery_manager_t::get_average_raw_data() const {
+int BatteryManager::get_average_raw_data() const {
   int raw_data;
   int raw_data_sum = 0;
   for (int i = 0; i < BATTERY_READ_TIMES; ++i) {
@@ -67,7 +67,7 @@ int battery_manager_t::get_average_raw_data() const {
   return raw_data;
 }
 
-void battery_manager_t::task_entry(void *arg) {
-  static_cast<battery_manager_t *>(arg)->read_battery();
+void BatteryManager::task_entry(void *arg) {
+  static_cast<BatteryManager *>(arg)->read_battery();
   vTaskDelete(nullptr);
 }
